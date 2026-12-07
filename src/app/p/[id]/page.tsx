@@ -85,6 +85,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       <div className="card">
         <div className="row" style={{ marginBottom: 6 }}>
           <h2 className="grow" style={{ margin: 0 }}>Endringer</h2>
+          {p.canEdit && <Link href={`/p/${p.id}/ny`}><button className="big">+ Ny endringsmelding</button></Link>}
         </div>
         {p.changes.length ? (
           <>

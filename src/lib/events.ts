@@ -29,7 +29,21 @@ export function describeEvent(e: Ev, people: Map<string, Person>): string {
         : `${person(d.user_id, d.email)} er ikke lenger godkjenner (${who})`;
     case "member.removed": return `${person(d.user_id, d.email)} fjernet av ${who}`;
     case "member.joined": return `${person(d.user_id, d.email)} ble med i prosjektet`;
+    case "change.created": return `${changeNr(Number(d.nr))}: utkast laget av ${who}`;
     case "change.sent": return `${changeNr(Number(d.nr))} sendt av ${who}${typeof d.amount === "number" ? ` (${krS(d.amount)})` : ""}`;
+    case "change.delivered":
+    case "change.resent": {
+      const failed = Array.isArray(d.failed) ? d.failed.length : 0;
+      const verb = e.type === "change.resent" ? "Sendt på nytt" : "Sendt på e-post";
+      return `${verb} til ${d.sent} ${Number(d.sent) === 1 ? "person" : "personer"} med ${String(d.pdf ?? "PDF")} vedlagt${failed ? `. Feilet for ${failed}` : ""}`;
+    }
+    case "change.decided": {
+      const status = d.status === "godkjent" ? "Godkjent" : "Avvist";
+      const by = person(d.decided_by, "");
+      const via = d.via === "manual" ? ` (registrert av ${who})` : d.via === "email_reply" ? " (svar på e-post)" : "";
+      return `${status} av ${by}${via}${d.comment ? `: «${String(d.comment)}»` : ""}`;
+    }
+    case "company.registered": return `Firmaet ble registrert av ${who}`;
     default: return e.type;
   }
 }
