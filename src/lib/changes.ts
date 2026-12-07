@@ -216,3 +216,25 @@ export async function notifyDecision(changeId: string) {
     }
   }
 }
+
+/** Kvittering til den som svarte. */
+export async function sendReceipt(changeId: string) {
+  const admin = createAdminClient();
+  const { c, project, people } = await loadForDelivery(admin, changeId);
+  if ((c.status !== "godkjent" && c.status !== "avvist") || !c.decided_by || !c.decided_at) return;
+  const who = people.get(c.decided_by);
+  if (!who) return;
+  const { default: Receipt, receiptSubject } = await import("@/emails/Receipt");
+  const props = {
+    name: displayName(who),
+    projectName: project.name,
+    nr: c.nr,
+    title: c.title,
+    amount: Number(c.amount),
+    status: c.status,
+    decidedAt: c.decided_at,
+    comment: c.decision_comment,
+  } as const;
+  const { html, text } = await renderMail(createElement(Receipt, props));
+  await sendMail({ to: who.email, subject: receiptSubject(props), html, text, replyTo: projectAddress(project.code) });
+}

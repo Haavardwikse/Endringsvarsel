@@ -37,6 +37,9 @@ export function describeEvent(e: Ev, people: Map<string, Person>): string {
       const verb = e.type === "change.resent" ? "Sendt på nytt" : "Sendt på e-post";
       return `${verb} til ${d.sent} ${Number(d.sent) === 1 ? "person" : "personer"} med ${String(d.pdf ?? "PDF")} vedlagt${failed ? `. Feilet for ${failed}` : ""}`;
     }
+    case "mail.delivered": return `${changeNr(Number(d.nr))} levert til ${person(d.user_id, d.email)}`;
+    case "mail.opened": return `${changeNr(Number(d.nr))} åpnet av ${person(d.user_id, d.email)}`;
+    case "mail.bounced": return `${changeNr(Number(d.nr))} kom ikke frem til ${person(d.user_id, d.email)}`;
     case "change.decided": {
       const status = d.status === "godkjent" ? "Godkjent" : "Avvist";
       const by = person(d.decided_by, "");
