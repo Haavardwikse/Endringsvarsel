@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Sider som kan åpnes uten innlogging.
-const PUBLIC_PATHS = [/^\/logg-inn$/, /^\/auth\//, /^\/sikkerhet$/, /^\/svar\//, /^\/bli-med\//, /^\/api\/(inbound|webhooks)\//];
+const PUBLIC_PATHS = [/^\/logg-inn$/, /^\/registrer$/, /^\/auth\//, /^\/sikkerhet$/, /^\/svar\//, /^\/bli-med\//, /^\/api\/(inbound|webhooks)\//];
 
 /**
  * Kjører før hver side: fornyer Supabase-økten (slik at brukeren ikke blir logget ut på mobilen)

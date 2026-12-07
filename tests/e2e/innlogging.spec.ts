@@ -22,11 +22,11 @@ test("logg inn med koden fra e-posten (slik det må gjøres i hjemskjerm-appen p
 
   await page.getByLabel("Kode fra e-posten").fill(code!);
   await page.getByRole("button", { name: "Logg inn", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Hei, Ole" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Prosjekter" })).toBeVisible();
 
   // Fortsatt innlogget etter ny innlasting.
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Hei, Ole" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Prosjekter" })).toBeVisible();
 
   await page.getByRole("button", { name: "Logg ut" }).click();
   await expect(page).toHaveURL(/\/logg-inn$/);
@@ -51,7 +51,7 @@ test("lenken i e-posten logger ikke inn før brukeren trykker (tåler Outlook Sa
 
   await page.goto(link!);
   await page.getByRole("button", { name: "Logg inn i Varselvakt" }).click();
-  await expect(page.getByRole("heading", { name: "Hei, Ole" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Prosjekter" })).toBeVisible();
 });
 
 test("ukjent e-post får samme svar som kjent, og ingen e-post sendes", async ({ page }) => {

@@ -17,6 +17,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="small muted" style={{ marginBottom: 0 }}>
           Ingen passord å huske. Du forblir innlogget på telefonen. <Link href="/sikkerhet">Sikkerhet og personvern</Link>
         </p>
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          Nytt firma? <Link className="underline" href="/registrer">Kom i gang</Link>
+        </p>
         {feil === "lenke" && (
           <p role="alert" className="small" style={{ color: "var(--red)" }}>
             Innloggingslenken er brukt eller utløpt. Be om en ny.

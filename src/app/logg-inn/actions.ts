@@ -32,7 +32,7 @@ export async function sendLoginEmail(_prev: LoginState, form: FormData): Promise
 
 /** Logger inn med koden fra e-posten. Brukes når lenken åpnes i en annen nettleser enn appen. */
 export async function verifyLoginCode(prev: LoginState, form: FormData): Promise<LoginState> {
-  const email = prev.email ?? "";
+  const email = emailSchema.safeParse(prev.email || form.get("email")).data ?? "";
   const code = codeSchema.safeParse(form.get("code"));
   if (!code.success) return { step: "code", email, error: "Koden har seks siffer." };
 

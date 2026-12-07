@@ -1,28 +1,78 @@
-import { redirect } from "next/navigation";
-import { TopBar } from "@/components/TopBar";
-import { getCurrentUser } from "@/lib/supabase/server";
+import Link from "next/link";
+import { AppShell } from "@/components/AppShell";
+import { getOverview, requireUser } from "@/lib/data";
+import { displayName, kr, krS, plural, signClass } from "@/lib/format";
+import { NewProjectCard } from "./_home/NewProjectCard";
 
-/** Forsiden. Verditall og prosjektkort kommer i steg 2. */
+const INTAKE_ADDRESS = `prosjekt@${process.env.PROJECT_MAIL_DOMAIN ?? "varselvakt.no"}`;
+
+/** Forsiden: verditall og prosjektkort. */
 export default async function Home() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/logg-inn");
-  const name = user.name || user.email;
+  const user = await requireUser();
+  const o = await getOverview();
+  const firstDraft = o.drafts[0];
 
   return (
-    <>
-      <TopBar name={name} />
-      <main className="wrap">
-        <h1>Hei, {name.split(" ")[0]}</h1>
-        <p className="muted">Du er logget inn som {user.email}.</p>
-        <div className="card" style={{ marginTop: 24 }}>
-          <h3>Prosjektene dine kommer her</h3>
-          <p className="muted" style={{ marginBottom: 0 }}>
-            {user.company_id
-              ? "Prosjektlisten med verditall bygges i neste steg."
-              : "Du er ikke knyttet til et firma ennå. Du ser prosjekter du blir invitert til."}
-          </p>
+    <AppShell name={displayName(user)}>
+      <div style={{ marginBottom: 22 }}>
+        <h1 style={{ margin: 0 }}>Prosjekter</h1>
+        <p className="muted" style={{ margin: "6px 0 0", fontSize: 17 }}>Alle endringer, og hva kontraktene er verdt nå.</p>
+      </div>
+
+      <div className="hero">
+        <div className="hero-main">
+          <div className="l">Godkjent via Varselvakt i {o.year}</div>
+          <div className="n">{kr(o.won)}</div>
+          <div className="s">
+            {plural(o.wonCount, "endring", "endringer")} i {plural(o.projects.length, "prosjekt", "prosjekter")}
+          </div>
         </div>
-      </main>
-    </>
+        <div className="hero-side">
+          <div>
+            <div className="l">Til behandling</div>
+            <div className="n2">{kr(o.pending)}</div>
+          </div>
+          <div>
+            <div className="l">Utkast som ikke er sendt</div>
+            <div className="n2">{o.drafts.length}</div>
+            {firstDraft && (
+              <Link className="small" href={`/p/${firstDraft.projectId}/e/${firstDraft.changeId}`}>Fortsett →</Link>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {!user.company_id && (
+        <div className="notice" style={{ marginBottom: 18 }}>
+          Du ser prosjektene du er invitert til. Vil firmaet ditt bruke Varselvakt selv? <Link className="underline" href="/registrer">Kom i gang</Link>
+        </div>
+      )}
+
+      <div className="grid">
+        {o.projects.map((p) => (
+          <Link key={p.id} href={`/p/${p.id}`} className="card pcard" style={{ display: "block" }}>
+            <div className="row"><b className="grow">{p.name}</b></div>
+            <div className="small muted">
+              {p.byggherre || "Byggherre ikke satt"}
+              {p.kontrakt ? ` · ${p.kontrakt}` : ""}
+            </div>
+            <div className="sums"><b>{kr(p.sums.after)}</b></div>
+            <div className="small muted">
+              Fra {kr(p.sums.before)} · <span className={signClass(p.sums.approved)}>{krS(p.sums.approved)}</span> i endringer
+            </div>
+            <div className="row" style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--line)", gap: 6 }}>
+              {p.pendingCount > 0 && <span className="chip s-sendt">{p.pendingCount} til behandling</span>}
+              {p.draftCount > 0 && <span className="chip s-utkast">{plural(p.draftCount, "utkast", "utkast")}</span>}
+              {!p.pendingCount && !p.draftCount && (
+                <span className="small muted">
+                  {plural(p.changeCount, "endring", "endringer")} · {plural(p.memberCount, "deltaker", "deltakere")}
+                </span>
+              )}
+            </div>
+          </Link>
+        ))}
+        <NewProjectCard address={INTAKE_ADDRESS} canCreate={Boolean(user.company_id)} />
+      </div>
+    </AppShell>
   );
 }
