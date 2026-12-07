@@ -57,7 +57,7 @@ export async function allMail(to: string) {
 
 export async function mailById(id: string) {
   return (await (await fetch(`${MAILPIT_URL}/api/v1/message/${id}`)).json()) as {
-    Subject: string; HTML: string; Text: string; Attachments: { FileName: string; ContentType: string }[]; Inline: { FileName: string }[];
+    Subject: string; HTML: string; Text: string; MessageID: string; Attachments: { FileName: string; ContentType: string }[]; Inline: { FileName: string }[];
   };
 }
 
@@ -90,5 +90,38 @@ export async function addMember(page: import("@playwright/test").Page, email: st
   await page.getByLabel("E-post til ny deltaker").fill(email);
   if (opts.approver) await page.getByLabel("Kan godkjenne").check();
   await page.getByRole("button", { name: "Legg til", exact: true }).first().click();
-  await page.getByText(new RegExp(`(Invitasjon sendt til|er lagt til).*`)).first().waitFor();
+  // Vent på beskjeden om akkurat denne personen (en tidligere beskjed kan fortsatt vises).
+  const esc = email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await page.getByText(new RegExp(`(Invitasjon sendt til ${esc}|${esc} er lagt til)`)).first().waitFor();
+}
+
+/** Lager og sender en endringsmelding fra prosjektsiden. Returnerer adressen til endringen. */
+export async function sendChange(page: import("@playwright/test").Page, title: string, amount: string) {
+  await page.getByRole("button", { name: "+ Ny endringsmelding" }).click();
+  await page.getByLabel("Hva gjelder endringen?").fill(title);
+  await page.getByLabel(/^Beløp eks\. mva/).fill(amount);
+  await page.getByRole("button", { name: "Forhåndsvis og send" }).click();
+  await page.getByRole("dialog", { name: "Forhåndsvisning" }).getByRole("button", { name: "Send nå" }).click();
+  await page.getByText(/er sendt til \d+ person/).waitFor({ timeout: 20_000 });
+  return page.url().replace(/\?.*$/, "");
+}
+
+/** Svar-lenken (/svar/…) i endringsmeldingen til adressen. */
+export async function replyLink(to: string) {
+  let m: { ID: string } | undefined;
+  for (let i = 0; i < 30 && !m; i++) {
+    m = (await allMail(to)).find((x) => x.Subject.startsWith("Endringsmelding"));
+    if (!m) await new Promise((res) => setTimeout(res, 300));
+  }
+  if (!m) throw new Error(`Ingen endringsmelding til ${to}`);
+  const full = await mailById(m.ID);
+  const link = full.HTML.match(/href="([^"]*\/svar\/[A-Za-z0-9_-]{43})"/)?.[1];
+  return { link: link ?? null, mail: full };
+}
+
+/** Admin-klient mot lokal Supabase, for å sette opp testdata. */
+export function adminClient() {
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!key) throw new Error("SUPABASE_SECRET_KEY mangler (se .env.local)");
+  return createClient(SUPABASE_URL, key, { auth: { persistSession: false } });
 }

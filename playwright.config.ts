@@ -22,5 +22,7 @@ export default defineConfig({
     url: "http://localhost:3000/logg-inn",
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
+    // Testnøkkel for Mailgun-webhooks. Testene signerer med den samme.
+    env: { MAILGUN_WEBHOOK_SIGNING_KEY: process.env.MAILGUN_WEBHOOK_SIGNING_KEY || "lokal-webhook-nokkel" },
   },
 });
