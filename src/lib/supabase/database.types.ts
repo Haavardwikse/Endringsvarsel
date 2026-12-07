@@ -185,6 +185,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"invite_tokens": {
+                  Row: {
+                    "created_at": string,"expires_at": string,"id": string,"invited_by": string | null,"project_id": string,"token_hash": string,"used_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expires_at": string,"id"?: string,"invited_by"?: string | null,"project_id": string,"token_hash": string,"used_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"expires_at"?: string,"id"?: string,"invited_by"?: string | null,"project_id"?: string,"token_hash"?: string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invite_tokens_invited_by_fkey"
+      columns: ["invited_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "invite_tokens_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "invite_tokens_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"offline_uploads": {
                   Row: {
                     "change_id": string | null,"client_id": string,"created_at": string,"id": string,"project_id": string,"status": string,"user_id": string
@@ -356,6 +388,26 @@ isOneToOne: false
 "change_project":
 { Args: { "p_change": string }; Returns: string
                            },
+"create_project":
+{ Args: { "p_byggherre"?: string,"p_contract_sum"?: number,"p_kontrakt"?: Database["public"]['Enums']["contract_type"],"p_name": string }; Returns: {
+              "ai_extraction": Json | null,
+"byggherre": string | null,
+"code": string,
+"company_id": string,
+"contract_sum": number | null,
+"created_at": string,
+"created_by": string | null,
+"id": string,
+"kontrakt": Database["public"]['Enums']["contract_type"] | null,
+"name": string,
+"needs_check": boolean
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "projects"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "is_internal_member":
 { Args: { "p_project": string }; Returns: boolean
                            },
@@ -364,6 +416,12 @@ isOneToOne: false
                            },
 "my_company_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"next_project_code":
+{ Args: { "p_name": string }; Returns: string
+                           },
+"project_code_base":
+{ Args: { "p_name": string }; Returns: string
                            },
 "storage_project_id":
 { Args: { "p_name": string }; Returns: string

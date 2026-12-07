@@ -24,20 +24,14 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY>
 SUPABASE_SECRET_KEY=<SECRET_KEY>
+MAILPIT_URL=http://127.0.0.1:54324
 ```
 
-### Logge inn lokalt
+### Prøve appen lokalt
 
-Varselvakt oppretter aldri brukere ved innlogging. Lag en testbruker først:
-
-```bash
-curl -s -X POST http://127.0.0.1:54321/auth/v1/admin/users \
-  -H "apikey: <SECRET_KEY>" -H "Authorization: Bearer <SECRET_KEY>" -H "Content-Type: application/json" \
-  -d '{"email":"kari@test.no","email_confirm":true,"user_metadata":{"name":"Kari Nilsen"}}'
-```
-
-Gå til http://localhost:3000, skriv inn `kari@test.no` og trykk «Send innloggingslenke».
-E-posten havner i **Mailpit** på http://127.0.0.1:54324. Trykk på lenken, eller skriv inn koden.
+1. Gå til http://localhost:3000/registrer og registrer et firma.
+2. E-posten med koden havner i **Mailpit** på http://127.0.0.1:54324. Skriv inn koden.
+3. Lag et prosjekt med «Fyll inn selv», og legg til deltakere. Invitasjonene havner også i Mailpit.
 
 ## Tester
 
