@@ -47,3 +47,48 @@ export async function latestLink(to: string, pattern: RegExp) {
   if (!link) throw new Error(`Fant ingen lenke som matcher ${pattern}`);
   return { link, mail };
 }
+
+/** Alle e-poster til adressen, nyeste først. */
+export async function allMail(to: string) {
+  const r = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
+  const list = (await r.json()) as { messages?: { ID: string; Subject: string }[] };
+  return list.messages ?? [];
+}
+
+export async function mailById(id: string) {
+  return (await (await fetch(`${MAILPIT_URL}/api/v1/message/${id}`)).json()) as {
+    Subject: string; HTML: string; Text: string; Attachments: { FileName: string; ContentType: string }[]; Inline: { FileName: string }[];
+  };
+}
+
+/** Registrerer et firma og logger inn (koden fra e-posten). */
+export async function registerCompany(page: import("@playwright/test").Page, name: string, company: string) {
+  const email = uniqueEmail(name.split(" ")[0]!.toLowerCase());
+  await page.goto("/registrer");
+  await page.getByLabel("Firmanavn").fill(company);
+  await page.getByLabel("Navnet ditt").fill(name);
+  await page.getByLabel("Jobb-e-post").fill(email);
+  await page.getByRole("button", { name: "Start prøveperioden" }).click();
+  await page.getByLabel("Kode fra e-posten").fill(await latestCode(email));
+  await page.getByRole("button", { name: "Fortsett" }).click();
+  await page.getByRole("heading", { name: "Prosjekter" }).waitFor();
+  return email;
+}
+
+/** Lager et prosjekt med kontraktssum og åpner det. */
+export async function createProject(page: import("@playwright/test").Page, name: string, sum: string) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Fyll inn selv" }).click();
+  await page.getByLabel("Prosjektnavn").fill(name);
+  await page.getByLabel("Byggherre / oppdragsgiver").fill("Fjordby kommune");
+  await page.getByLabel(/Kontraktssum/).fill(sum);
+  await page.getByRole("button", { name: "Opprett prosjekt" }).click();
+  await page.getByRole("heading", { name }).waitFor();
+}
+
+export async function addMember(page: import("@playwright/test").Page, email: string, opts: { approver?: boolean } = {}) {
+  await page.getByLabel("E-post til ny deltaker").fill(email);
+  if (opts.approver) await page.getByLabel("Kan godkjenne").check();
+  await page.getByRole("button", { name: "Legg til", exact: true }).first().click();
+  await page.getByText(new RegExp(`(Invitasjon sendt til|er lagt til).*`)).first().waitFor();
+}

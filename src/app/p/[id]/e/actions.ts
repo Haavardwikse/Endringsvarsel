@@ -1,0 +1,135 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { deliverChange, notifyDecision } from "@/lib/changes";
+import { createClient } from "@/lib/supabase/server";
+
+const uuid = z.uuid();
+
+const draftSchema = z.object({
+  title: z.string().trim().max(200),
+  description: z.string().trim().max(20000),
+  /** null = ikke fylt inn. Negativ = fradrag. */
+  amount: z.number().finite().min(-1e11).max(1e11).nullable(),
+  days: z.number().int().min(0).max(3650).nullable(),
+  /** Felter som fortsatt er merket som fylt ut av KI (de brukeren ikke har redigert). */
+  aiFields: z.record(z.string(), z.enum(["ai", "missing"])),
+});
+export type DraftInput = z.infer<typeof draftSchema>;
+
+export type SaveResult = { ok: true; changeId: string } | { ok: false; error: string };
+
+/** Lagrer utkast (nytt eller eksisterende). RLS sikrer at bare interne deltakere kan, og bare på utkast. */
+export async function saveDraft(projectId: string, changeId: string | null, input: DraftInput): Promise<SaveResult> {
+  const pid = uuid.parse(projectId);
+  const d = draftSchema.safeParse(input);
+  if (!d.success) return { ok: false, error: "Sjekk feltene" };
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const me = claims?.claims?.sub;
+  if (!me) return { ok: false, error: "Du er ikke logget inn." };
+  const row = {
+    title: d.data.title,
+    description: d.data.description,
+    amount: d.data.amount,
+    days: d.data.days || null,
+    ai_fields: d.data.aiFields,
+  };
+  if (changeId) {
+    const { error, count } = await supabase.from("changes").update(row, { count: "exact" }).eq("id", uuid.parse(changeId)).eq("project_id", pid);
+    if (error || !count) return { ok: false, error: "Kunne ikke lagre. Er endringen allerede sendt?" };
+    revalidatePath(`/p/${pid}`);
+    return { ok: true, changeId };
+  }
+  const { data, error } = await supabase.from("changes").insert({ ...row, project_id: pid, created_by: me }).select("id").single();
+  if (error || !data) return { ok: false, error: "Kunne ikke lagre utkastet." };
+  revalidatePath(`/p/${pid}`);
+  return { ok: true, changeId: data.id };
+}
+
+export async function deleteDraft(projectId: string, changeId: string) {
+  const pid = uuid.parse(projectId), cid = uuid.parse(changeId);
+  const supabase = await createClient();
+  const { data: photos } = await supabase.from("change_photos").select("storage_path").eq("change_id", cid);
+  const { count } = await supabase.from("changes").delete({ count: "exact" }).eq("id", cid).eq("status", "utkast");
+  if (count && photos?.length) await supabase.storage.from("prosjekter").remove(photos.map((p) => p.storage_path));
+  revalidatePath(`/p/${pid}`);
+  redirect(`/p/${pid}`);
+}
+
+export async function removePhoto(projectId: string, photoId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("change_photos").delete().eq("id", uuid.parse(photoId)).select("storage_path").maybeSingle();
+  if (data) await supabase.storage.from("prosjekter").remove([data.storage_path]);
+  revalidatePath(`/p/${uuid.parse(projectId)}`);
+}
+
+export type SendResult = { ok: false; error: string } | { ok: true };
+
+/**
+ * Sender endringen. Sjekker KI-feltene, markerer som sendt i databasen (send_change sjekker tilgang og beløp),
+ * og lager så PDF og e-post til alle.
+ */
+export async function sendChange(projectId: string, changeId: string, input: DraftInput, checkedAi: boolean): Promise<SendResult> {
+  const pid = uuid.parse(projectId), cid = uuid.parse(changeId);
+  const saved = await saveDraft(pid, cid, input);
+  if (!saved.ok) return saved;
+  if (input.amount === null) return { ok: false, error: "Fyll inn beløp (0 hvis det bare gjelder tid)." };
+  if (!input.title.trim()) return { ok: false, error: "Skriv kort hva endringen gjelder." };
+  if (Object.keys(input.aiFields).length && !checkedAi) {
+    return { ok: false, error: "Bekreft at du har sjekket feltene som ble fylt ut fra talemeldingen." };
+  }
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const { error } = await supabase.rpc("send_change", { p_change: cid });
+  if (error) return { ok: false, error: error.code === "23514" ? "Beløp eller tittel mangler." : "Kunne ikke sende. Har du tilgang?" };
+  await deliverChange(cid, { actorId: claims?.claims?.sub });
+  revalidatePath(`/p/${pid}`);
+  redirect(`/p/${pid}/e/${cid}?sendt=1`);
+}
+
+/** «Send på nytt»: samme PDF, nye personlige lenker til godkjennere som ikke har svart. */
+export async function resendChange(projectId: string, changeId: string) {
+  const pid = uuid.parse(projectId), cid = uuid.parse(changeId);
+  const supabase = await createClient();
+  const { data: allowed } = await supabase.rpc("is_internal_member", { p_project: pid });
+  const { data: c } = await supabase.from("changes").select("status, project_id").eq("id", cid).single();
+  if (!allowed || !c || c.project_id !== pid || c.status === "utkast") return { ok: false as const, error: "Ingen tilgang" };
+  const { data: claims } = await supabase.auth.getClaims();
+  const r = await deliverChange(cid, { resend: true, actorId: claims?.claims?.sub });
+  revalidatePath(`/p/${pid}/e/${cid}`);
+  return { ok: true as const, sent: r.sent, failed: r.failed };
+}
+
+const decisionSchema = z.object({
+  decided_by: z.uuid(),
+  status: z.enum(["godkjent", "avvist"]),
+  comment: z.string().trim().max(2000),
+});
+
+/** «Registrer svar fra telefon eller møte». */
+export async function registerDecision(projectId: string, changeId: string, _prev: { error?: string }, form: FormData) {
+  const pid = uuid.parse(projectId), cid = uuid.parse(changeId);
+  const d = decisionSchema.safeParse(Object.fromEntries(form));
+  if (!d.success) return { error: "Sjekk feltene" };
+  if (d.data.status === "avvist" && !d.data.comment) return { error: "Skriv en kommentar når endringen er avvist." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("decide_change", {
+    p_change: cid,
+    p_decided_by: d.data.decided_by,
+    p_status: d.data.status,
+    p_comment: d.data.comment,
+    p_via: "manual",
+  });
+  if (error || !data) return { error: "Kunne ikke registrere svaret." };
+  const row = Array.isArray(data) ? data[0] : data;
+  if (row.decided_by !== d.data.decided_by || row.status !== d.data.status) {
+    return { error: "Endringen er allerede besvart." };
+  }
+  await notifyDecision(cid);
+  revalidatePath(`/p/${pid}/e/${cid}`);
+  revalidatePath(`/p/${pid}`);
+  return {};
+}

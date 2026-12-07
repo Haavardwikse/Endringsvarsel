@@ -6,7 +6,8 @@ import { z } from "zod";
  * Én e-post per mottaker, slik at lenkene er personlige. Ingen synlige kopimottakere.
  */
 
-export type Attachment = { filename: string; content: Uint8Array; contentType: string };
+/** contentId: vises i selve e-posten med <img src="cid:…"> (små bilder). */
+export type Attachment = { filename: string; content: Uint8Array; contentType: string; contentId?: string };
 
 export type OutgoingMail = {
   to: string;
@@ -52,7 +53,8 @@ async function sendWithMailgun(m: OutgoingMail): Promise<SentMail> {
   }
   if (m.tags) form.set("v:varselvakt", JSON.stringify(m.tags));
   for (const a of m.attachments ?? []) {
-    form.append("attachment", new Blob([a.content as BlobPart], { type: a.contentType }), a.filename);
+    // Mailgun bruker filnavnet som Content-ID for «inline».
+    form.append(a.contentId ? "inline" : "attachment", new Blob([a.content as BlobPart], { type: a.contentType }), a.contentId ?? a.filename);
   }
   const res = await fetch(`https://api.eu.mailgun.net/v3/${encodeURIComponent(domain)}/messages`, {
     method: "POST",
@@ -86,6 +88,7 @@ async function sendWithMailpit(m: OutgoingMail): Promise<SentMail> {
         Filename: a.filename,
         ContentType: a.contentType,
         Content: Buffer.from(a.content).toString("base64"),
+        ...(a.contentId ? { ContentID: a.contentId } : {}),
       })),
     }),
   });
