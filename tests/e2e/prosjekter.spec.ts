@@ -18,14 +18,15 @@ test("nytt firma: registrer, lag prosjekt, inviter byggherren som godkjenner, og
   await expect(page.getByText("Godkjent via Varselvakt i")).toBeVisible();
 
   // Nytt prosjekt fylt inn for hånd.
-  await page.getByRole("button", { name: "Fyll inn selv" }).click();
+  await page.getByRole("button", { name: "Lag nytt prosjekt" }).click();
   await page.getByLabel("Prosjektnavn").fill("Fjordby skole – grunnarbeider");
   await page.getByLabel("Byggherre / oppdragsgiver").fill("Fjordby kommune");
   await page.getByLabel("Kontrakt", { exact: true }).selectOption("NS 8405");
   await page.getByLabel(/Kontraktssum/).fill("4 250 000");
   await page.getByRole("button", { name: "Opprett prosjekt" }).click();
   await expect(page.getByRole("heading", { name: "Fjordby skole – grunnarbeider" })).toBeVisible();
-  await expect(page.getByText(/fsg\d*@varselvakt\.no/).filter({ visible: true }).first()).toBeVisible();
+  // Prosjektadressen vises ikke før innkommende e-post er satt opp (MAIL_INBOUND_ENABLED).
+  await expect(page.getByText(/fsg\d*@varselvakt\.no/)).toHaveCount(0);
   await expect(page.getByText("Ingen har fullmakt til å godkjenne")).toBeVisible();
 
   // Legg til Lise som godkjenner (ekstern).
@@ -81,7 +82,7 @@ test("en som ikke er med i prosjektet, får ikke se det", async ({ page, browser
   await page.getByRole("button", { name: "Start prøveperioden" }).click();
   await page.getByLabel("Kode fra e-posten").fill(await latestCode(a));
   await page.getByRole("button", { name: "Fortsett" }).click();
-  await page.getByRole("button", { name: "Fyll inn selv" }).click();
+  await page.getByRole("button", { name: "Lag nytt prosjekt" }).click();
   await page.getByLabel("Prosjektnavn").fill("Hemmelig prosjekt");
   await page.getByRole("button", { name: "Opprett prosjekt" }).click();
   await expect(page.getByRole("heading", { name: "Hemmelig prosjekt" })).toBeVisible();

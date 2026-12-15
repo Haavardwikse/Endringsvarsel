@@ -32,6 +32,14 @@ export async function proxy(request: NextRequest) {
   const loggedIn = Boolean(data?.claims?.sub);
   const path = request.nextUrl.pathname;
 
+  // Innloggingslenker som havner på forsiden med ?code= (f.eks. når Supabase faller tilbake til
+  // hovedadressen) sendes videre til /auth/callback, som fullfører innloggingen.
+  if (path === "/" && request.nextUrl.searchParams.has("code")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    return NextResponse.redirect(url);
+  }
+
   if (!loggedIn && !PUBLIC_PATHS.some((re) => re.test(path))) {
     const url = request.nextUrl.clone();
     url.pathname = "/logg-inn";

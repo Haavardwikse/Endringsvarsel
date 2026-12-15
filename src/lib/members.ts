@@ -4,7 +4,7 @@ import Invite, { inviteSubject } from "@/emails/Invite";
 import { publicEnv } from "@/lib/env";
 import { displayName } from "@/lib/format";
 import { renderMail } from "@/lib/mail/render";
-import { projectAddress, sendMail } from "@/lib/mail/send";
+import { replyAddress, sendMail } from "@/lib/mail/send";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { newToken } from "@/lib/tokens";
@@ -114,7 +114,7 @@ export async function addMember(input: AddMemberInput): Promise<AddMemberResult>
       html,
       text,
       fromName: inviterName,
-      replyTo: projectAddress(project.code),
+      replyTo: replyAddress(project.code, inviter.email),
     });
   } catch {
     return { ok: true, message: `${displayName(user)} er lagt til, men e-posten kunne ikke sendes. Prøv igjen senere.` };

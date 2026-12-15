@@ -75,7 +75,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "ai_fields"?: NonNullable<Json>,"amount"?: number | null,"before_sum"?: number | null,"created_at"?: string,"created_by"?: string | null,"days"?: number | null,"decided_at"?: string | null,"decided_by"?: string | null,"decision_comment"?: string | null,"decision_via"?: Database["public"]['Enums']["decision_via"] | null,"description"?: string,"id"?: string,"nr": number,"pdf_path"?: string | null,"pdf_sha256"?: string | null,"project_id": string,"sent_at"?: string | null,"sent_by"?: string | null,"status"?: Database["public"]['Enums']["change_status"],"title"?: string,"transcript"?: string | null
+                    "ai_fields"?: NonNullable<Json>,"amount"?: number | null,"before_sum"?: number | null,"created_at"?: string,"created_by"?: string | null,"days"?: number | null,"decided_at"?: string | null,"decided_by"?: string | null,"decision_comment"?: string | null,"decision_via"?: Database["public"]['Enums']["decision_via"] | null,"description"?: string,"id"?: string,"nr"?: number,"pdf_path"?: string | null,"pdf_sha256"?: string | null,"project_id": string,"sent_at"?: string | null,"sent_by"?: string | null,"status"?: Database["public"]['Enums']["change_status"],"title"?: string,"transcript"?: string | null
                   }
                   Update: {
                     "ai_fields"?: NonNullable<Json>,"amount"?: number | null,"before_sum"?: number | null,"created_at"?: string,"created_by"?: string | null,"days"?: number | null,"decided_at"?: string | null,"decided_by"?: string | null,"decision_comment"?: string | null,"decision_via"?: Database["public"]['Enums']["decision_via"] | null,"description"?: string,"id"?: string,"nr"?: number,"pdf_path"?: string | null,"pdf_sha256"?: string | null,"project_id"?: string,"sent_at"?: string | null,"sent_by"?: string | null,"status"?: Database["public"]['Enums']["change_status"],"title"?: string,"transcript"?: string | null
@@ -164,12 +164,6 @@ isOneToOne: false
       columns: ["actor_user_id"]
 isOneToOne: false
       referencedRelation: "users"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "events_change_id_fkey"
-      columns: ["change_id"]
-isOneToOne: false
-      referencedRelation: "changes"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "events_company_id_fkey"
@@ -408,6 +402,39 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"current_contract_sum":
+{ Args: { "p_project": string }; Returns: number
+                           },
+"decide_change":
+{ Args: { "p_change": string,"p_comment": string,"p_decided_by": string,"p_ip"?: unknown,"p_status": Database["public"]['Enums']["change_status"],"p_user_agent"?: string,"p_via": Database["public"]['Enums']["decision_via"] }; Returns: {
+              "ai_fields": NonNullable<Json>,
+"amount": number | null,
+"before_sum": number | null,
+"created_at": string,
+"created_by": string | null,
+"days": number | null,
+"decided_at": string | null,
+"decided_by": string | null,
+"decision_comment": string | null,
+"decision_via": Database["public"]['Enums']["decision_via"] | null,
+"description": string,
+"id": string,
+"nr": number,
+"pdf_path": string | null,
+"pdf_sha256": string | null,
+"project_id": string,
+"sent_at": string | null,
+"sent_by": string | null,
+"status": Database["public"]['Enums']["change_status"],
+"title": string,
+"transcript": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "changes"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "is_internal_member":
 { Args: { "p_project": string }; Returns: boolean
                            },
@@ -423,6 +450,36 @@ isOneToOne: false
 "project_code_base":
 { Args: { "p_name": string }; Returns: string
                            },
+"send_change":
+{ Args: { "p_change": string }; Returns: {
+              "ai_fields": NonNullable<Json>,
+"amount": number | null,
+"before_sum": number | null,
+"created_at": string,
+"created_by": string | null,
+"days": number | null,
+"decided_at": string | null,
+"decided_by": string | null,
+"decision_comment": string | null,
+"decision_via": Database["public"]['Enums']["decision_via"] | null,
+"description": string,
+"id": string,
+"nr": number,
+"pdf_path": string | null,
+"pdf_sha256": string | null,
+"project_id": string,
+"sent_at": string | null,
+"sent_by": string | null,
+"status": Database["public"]['Enums']["change_status"],
+"title": string,
+"transcript": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "changes"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "storage_project_id":
 { Args: { "p_name": string }; Returns: string
                            }

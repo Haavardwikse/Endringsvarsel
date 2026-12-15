@@ -18,7 +18,8 @@ export function LoginForm({
   microsoftError,
 }: {
   next: string;
-  microsoftAction: (form: FormData) => Promise<void>;
+  /** null når Microsoft-innlogging ikke er satt opp. Da vises ikke knappen. */
+  microsoftAction: ((form: FormData) => Promise<void>) | null;
   microsoftError: boolean;
 }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(
@@ -54,7 +55,8 @@ export function LoginForm({
           </button>
         </form>
         <p className="small muted" style={{ marginBottom: 0 }}>
-          Fikk du ingen e-post? Da er adressen ikke registrert. Be den som bruker Varselvakt i firmaet ditt om en invitasjon.{" "}
+          Fikk du ingen e-post? Vent et minutt og sjekk søppelpost. Kommer den ikke, er adressen ikke registrert. Be den som bruker
+          Varselvakt i firmaet ditt om en invitasjon, eller <a href="/registrer" className="underline">registrer firmaet</a>.{" "}
           <a href="/logg-inn" className="underline">Prøv en annen adresse</a>
         </p>
       </>
@@ -64,20 +66,26 @@ export function LoginForm({
   return (
     <>
       <h2 style={{ fontSize: 26 }}>Logg inn</h2>
-      <p className="muted" style={{ marginTop: 0 }}>Bruk jobbkontoen din.</p>
-      <form action={microsoftAction}>
-        <input type="hidden" name="neste" value={next} />
-        <button className="ms" type="submit">
-          <MicrosoftIcon />
-          <span>Fortsett med Microsoft</span>
-        </button>
-      </form>
+      <p className="muted" style={{ marginTop: 0 }}>
+        {microsoftAction ? "Bruk jobbkontoen din." : "Skriv inn jobb-e-posten din, så sender vi deg en lenke og en kode. Ingen passord."}
+      </p>
+      {microsoftAction && (
+        <>
+          <form action={microsoftAction}>
+            <input type="hidden" name="neste" value={next} />
+            <button className="ms" type="submit">
+              <MicrosoftIcon />
+              <span>Fortsett med Microsoft</span>
+            </button>
+          </form>
+          <div className="or"><span>eller</span></div>
+        </>
+      )}
       {microsoftError && (
         <p role="alert" className="small" style={{ color: "var(--red)" }}>
           Innlogging med Microsoft virker ikke akkurat nå. Bruk e-post i stedet.
         </p>
       )}
-      <div className="or"><span>eller</span></div>
       <form action={action} noValidate>
         <label className="f" htmlFor="email" style={{ marginTop: 0 }}>E-post</label>
         <input

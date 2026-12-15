@@ -1,12 +1,14 @@
 import "server-only";
 import { z } from "zod";
+import { inboundMailEnabled } from "@/lib/features";
 
 /**
  * Sender én e-post. I produksjon via Mailgun (EU-region), lokalt via Mailpit (http://127.0.0.1:54324).
  * Én e-post per mottaker, slik at lenkene er personlige. Ingen synlige kopimottakere.
  */
 
-export type Attachment = { filename: string; content: Uint8Array; contentType: string };
+/** contentId: vises i selve e-posten med <img src="cid:…"> (små bilder). */
+export type Attachment = { filename: string; content: Uint8Array; contentType: string; contentId?: string };
 
 export type OutgoingMail = {
   to: string;
@@ -52,7 +54,8 @@ async function sendWithMailgun(m: OutgoingMail): Promise<SentMail> {
   }
   if (m.tags) form.set("v:varselvakt", JSON.stringify(m.tags));
   for (const a of m.attachments ?? []) {
-    form.append("attachment", new Blob([a.content as BlobPart], { type: a.contentType }), a.filename);
+    // Mailgun bruker filnavnet som Content-ID for «inline».
+    form.append(a.contentId ? "inline" : "attachment", new Blob([a.content as BlobPart], { type: a.contentType }), a.contentId ?? a.filename);
   }
   const res = await fetch(`https://api.eu.mailgun.net/v3/${encodeURIComponent(domain)}/messages`, {
     method: "POST",
@@ -86,6 +89,7 @@ async function sendWithMailpit(m: OutgoingMail): Promise<SentMail> {
         Filename: a.filename,
         ContentType: a.contentType,
         Content: Buffer.from(a.content).toString("base64"),
+        ...(a.contentId ? { ContentID: a.contentId } : {}),
       })),
     }),
   });
@@ -103,3 +107,10 @@ export async function sendMail(m: OutgoingMail): Promise<SentMail> {
 
 /** Prosjektadressen, f.eks. fsg@varselvakt.no. */
 export const projectAddress = (code: string) => `${code}@${process.env.PROJECT_MAIL_DOMAIN ?? "varselvakt.no"}`;
+
+/**
+ * Hvor svar på e-posten skal havne. Med innkommende e-post: prosjektadressen, så svaret lagres i prosjektet.
+ * Uten: rett til personen som sendte, så svaret ikke forsvinner.
+ */
+export const replyAddress = (code: string, person?: string | null) =>
+  inboundMailEnabled() ? projectAddress(code) : (person ?? undefined);
