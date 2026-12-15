@@ -5,9 +5,10 @@ import { createElement } from "react";
 import ChangeMail, { changeSubject } from "@/emails/Change";
 import DecisionMail, { decisionSubject } from "@/emails/Decision";
 import { publicEnv } from "@/lib/env";
+import { inboundMailEnabled } from "@/lib/features";
 import { displayName } from "@/lib/format";
 import { renderMail } from "@/lib/mail/render";
-import { projectAddress, sendMail, type Attachment } from "@/lib/mail/send";
+import { replyAddress, sendMail, type Attachment } from "@/lib/mail/send";
 import { ChangePdf } from "@/pdf/ChangePdf";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { projectSums, type ChangeStatus, changeNr } from "@/lib/sums";
@@ -105,7 +106,7 @@ export type DeliveryResult = { sent: number; failed: string[] };
 export async function deliverChange(changeId: string, opts: { resend?: boolean; actorId?: string } = {}): Promise<DeliveryResult> {
   const admin = createAdminClient();
   const { pdf, filename } = await buildAndStorePdf(changeId);
-  const { c, project, nameOf } = await loadForDelivery(admin, changeId);
+  const { c, project, people, nameOf } = await loadForDelivery(admin, changeId);
   const photos = (await loadPhotos(admin, c.change_photos.slice(0, MAX_PHOTOS_IN_MAIL).map((p) => p.storage_path)));
   const inline: Attachment[] = photos.map((p, i) => ({
     filename: `bilde-${i + 1}.${p.format}`,
@@ -114,7 +115,9 @@ export async function deliverChange(changeId: string, opts: { resend?: boolean; 
     contentType: p.format === "png" ? "image/png" : "image/jpeg",
   }));
   const approverNames = c.change_recipients.filter((r) => r.role_at_send === "approver").map((r) => nameOf(r.user_id) || r.email);
-  const senderName = nameOf(opts.actorId ?? c.sent_by ?? c.created_by) || "Varselvakt";
+  const senderId = opts.actorId ?? c.sent_by ?? c.created_by;
+  const senderName = nameOf(senderId) || "Varselvakt";
+  const senderEmail = senderId ? people.get(senderId)?.email : undefined;
   const projectUrl = `${publicEnv.NEXT_PUBLIC_APP_URL}/p/${project.id}`;
   const pending = c.status === "sendt";
 
@@ -145,6 +148,7 @@ export async function deliverChange(changeId: string, opts: { resend?: boolean; 
       approverNames,
       projectUrl,
       resend: opts.resend,
+      replyByMail: inboundMailEnabled(),
     };
     try {
       const { html, text } = await renderMail(createElement(ChangeMail, props));
@@ -154,7 +158,7 @@ export async function deliverChange(changeId: string, opts: { resend?: boolean; 
         html,
         text,
         fromName: senderName,
-        replyTo: projectAddress(project.code),
+        replyTo: replyAddress(project.code, senderEmail),
         attachments: [{ filename, content: pdf, contentType: "application/pdf" }, ...inline],
         tags: { change_id: c.id, user_id: r.user_id },
       });
@@ -179,7 +183,7 @@ export async function deliverChange(changeId: string, opts: { resend?: boolean; 
 /** Sender «decision» til alle deltakere etter at et svar er registrert. */
 export async function notifyDecision(changeId: string) {
   const admin = createAdminClient();
-  const { c, project, nameOf } = await loadForDelivery(admin, changeId);
+  const { c, project, people, nameOf } = await loadForDelivery(admin, changeId);
   if (c.status !== "godkjent" && c.status !== "avvist") return;
   const { data: all } = await admin.from("changes").select("status, amount").eq("project_id", project.id);
   const sums = projectSums({
@@ -208,7 +212,7 @@ export async function notifyDecision(changeId: string) {
         subject: decisionSubject(props),
         html,
         text,
-        replyTo: projectAddress(project.code),
+        replyTo: replyAddress(project.code, people.get(c.sent_by ?? c.created_by ?? "")?.email),
         inReplyTo: firstMessageId,
       });
     } catch {
@@ -236,5 +240,5 @@ export async function sendReceipt(changeId: string) {
     comment: c.decision_comment,
   } as const;
   const { html, text } = await renderMail(createElement(Receipt, props));
-  await sendMail({ to: who.email, subject: receiptSubject(props), html, text, replyTo: projectAddress(project.code) });
+  await sendMail({ to: who.email, subject: receiptSubject(props), html, text, replyTo: replyAddress(project.code, people.get(c.sent_by ?? c.created_by ?? "")?.email) });
 }

@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
+import { Guide } from "@/components/Guide";
 import { Modal } from "@/components/Modal";
+import { editorGuide } from "@/lib/guides";
 import { shrinkImage } from "@/lib/images";
 import { changeNr, formatKr } from "@/lib/sums";
 import { createClient } from "@/lib/supabase/client";
@@ -26,12 +28,6 @@ export type EditorProps = {
   } | null;
   nextNr: number;
 };
-
-const MIC = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-    <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-  </svg>
-);
 
 /** «1 250 000» / «1250000,5» → tall. Tomt → null. */
 const parseAmount = (s: string) => {
@@ -182,19 +178,19 @@ export function ChangeEditor({ project, recipients, change, nextNr }: EditorProp
       )}
       <div className="form2">
         <div className="card">
+          <div data-omvisning="tittel">
           <label className="f" htmlFor="c-title" style={{ marginTop: 0 }}>Hva gjelder endringen? {tag("title")}</label>
           <input id="c-title" ref={titleRef} className={cls("title")} placeholder="F.eks. Fjell i stedet for løsmasser, akse C4" maxLength={200}
             value={title} onChange={(e) => { setTitle(e.target.value); clearAi("title"); }} />
-
-          <label className="f" htmlFor="c-desc">Beskrivelse {tag("description")}</label>
-          <div className="microw">
-            <button type="button" className="mic" aria-label="Snakk inn (kommer)" disabled title="Snakk inn kommer i neste versjon">{MIC}</button>
-            <span className="small muted">Snakk inn med hurtigopptaket på mobilen, eller skriv her.</span>
           </div>
+
+          <div data-omvisning="beskrivelse">
+          <label className="f" htmlFor="c-desc">Beskrivelse {tag("description")}</label>
           <textarea id="c-desc" className={cls("description")} placeholder="Hva skjedde, hvor, og hva betyr det for arbeidet?"
             value={description} onChange={(e) => { setDescription(e.target.value); clearAi("description"); }} />
+          </div>
 
-          <div className="row" style={{ alignItems: "flex-end", flexWrap: "nowrap", gap: 12 }}>
+          <div className="row" style={{ alignItems: "flex-end", flexWrap: "nowrap", gap: 12 }} data-omvisning="belop">
             <div style={{ flex: 1 }}>
               <label className="f" htmlFor="c-amount">Beløp eks. mva {tag("amount")}</label>
               <div className="seg" role="group" aria-label="Tillegg eller fradrag">
@@ -205,12 +201,13 @@ export function ChangeEditor({ project, recipients, change, nextNr }: EditorProp
                 value={amountText} onChange={(e) => { setAmountText(e.target.value); clearAi("amount"); }} />
             </div>
             <div style={{ width: 150 }}>
-              <label className="f" htmlFor="c-days">Ekstra dager {tag("days")}</label>
+              <label className="f" htmlFor="c-days">Ekstra arbeidsdager {tag("days")}</label>
               <input id="c-days" className={cls("days")} inputMode="numeric" placeholder="Valgfritt"
                 value={daysText} onChange={(e) => { setDaysText(e.target.value.replace(/\D/g, "")); clearAi("days"); }} />
             </div>
           </div>
 
+          <div data-omvisning="bilder">
           <label className="f" htmlFor="c-photos">Bilder</label>
           <input id="c-photos" type="file" accept="image/*" multiple onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void onFiles(files); }} />
           {uploading > 0 && <p className="small muted">Laster opp {uploading} …</p>}
@@ -225,16 +222,17 @@ export function ChangeEditor({ project, recipients, change, nextNr }: EditorProp
               </span>
             ))}
           </div>
+          </div>
         </div>
 
         <div>
-          <div className="card" style={{ marginBottom: 14 }}>
+          <div className="card" style={{ marginBottom: 14 }} data-omvisning="kalkyle">
             <h3>Kontraktssum</h3>
             {calc}
           </div>
           <div className="card">
             <h3>Sendes på e-post til</h3>
-            <div className="chips">
+            <div className="chips" data-omvisning="mottakere">
               {recipients.map((r) => (
                 <span key={r.id} className={`pchip ${r.approver ? "appr" : ""}`}>{r.name}{r.approver ? " · godkjenner" : ""}</span>
               ))}
@@ -245,9 +243,9 @@ export function ChangeEditor({ project, recipients, change, nextNr }: EditorProp
             </p>
             {error && <p role="alert" className="small" style={{ color: "var(--red)" }}>{error}</p>}
             {info && <p role="status" className="small">{info}</p>}
-            <button className="big green" style={{ width: "100%", marginTop: 6 }} onClick={onPreview} disabled={pending || uploading > 0}>Forhåndsvis og send</button>
+            <button className="big green" data-omvisning="send" style={{ width: "100%", marginTop: 6 }} onClick={onPreview} disabled={pending || uploading > 0}>Forhåndsvis og send</button>
             <div className="row" style={{ marginTop: 10, justifyContent: "space-between" }}>
-              <button className="secondary" onClick={onSave} disabled={pending || uploading > 0}>Lagre utkast</button>
+              <button className="secondary" data-omvisning="lagre" onClick={onSave} disabled={pending || uploading > 0}>Lagre utkast</button>
               {changeId && (
                 <button className="link small" style={{ color: "var(--red)", textDecoration: "none" }} disabled={pending}
                   onClick={() => { if (confirm("Slette utkastet?")) { setInfo(null); start(() => deleteDraft(project.id, changeId)); } }}>
@@ -259,6 +257,7 @@ export function ChangeEditor({ project, recipients, change, nextNr }: EditorProp
         </div>
       </div>
 
+      {!preview && <Guide {...editorGuide()} />}
       <Modal open={preview} onClose={() => setPreview(false)} title="Forhåndsvisning">
         <p className="small muted" style={{ marginTop: 0 }}>Slik ser e-posten ut for mottakerne.</p>
         <div className="mailcompose">

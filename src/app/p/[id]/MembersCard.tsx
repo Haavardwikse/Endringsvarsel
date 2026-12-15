@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Avatar } from "@/components/Avatar";
 import { displayName } from "@/lib/format";
 import { addMemberAction, removeMember, setRole, type FormState } from "./actions";
@@ -10,10 +10,12 @@ type Member = { id: string; name: string | null; email: string; active: boolean;
 export function MembersCard({ projectId, members, me, canEdit }: { projectId: string; members: Member[]; me: string; canEdit: boolean }) {
   const [pending, start] = useTransition();
   const [state, action, adding] = useActionState<FormState, FormData>(addMemberAction.bind(null, projectId), {});
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const approvers = members.filter((m) => m.role === "approver");
+  const firstPill = members[0]?.id;
 
   return (
-    <div className="card">
+    <div className="card" data-omvisning="deltakere">
       <h2>Deltakere</h2>
       <p className="small muted" style={{ marginTop: 0 }}>
         Alle får endringsmeldingene på e-post med PDF. Bare <b>godkjennere</b> kan godkjenne.{canEdit && " Trykk på merket for å endre."}
@@ -39,6 +41,8 @@ export function MembersCard({ projectId, members, me, canEdit }: { projectId: st
             {canEdit ? (
               <button
                 className={`rolepill ${isApprover ? "on" : ""}`}
+                data-omvisning={m.id === firstPill ? "rolle" : undefined}
+                title={isApprover ? "Kan godkjenne. Trykk for å gjøre til kopi." : "Får kopi. Trykk for å gi fullmakt til å godkjenne."}
                 disabled={pending}
                 aria-label={`${name}: ${isApprover ? "godkjenner" : "kopi"}. Trykk for å bytte.`}
                 onClick={() => start(() => setRole(projectId, m.id, isApprover ? "copy" : "approver"))}
@@ -55,7 +59,13 @@ export function MembersCard({ projectId, members, me, canEdit }: { projectId: st
                 aria-label={`Fjern ${name} fra prosjektet`}
                 disabled={pending}
                 onClick={() => {
-                  if (confirm(`Fjerne ${name} fra prosjektet?`)) start(async () => { await removeMember(projectId, m.id); });
+                  if (confirm(`Fjerne ${name} fra prosjektet?`)) {
+                    setRemoveError(null);
+                    start(async () => {
+                      const r = await removeMember(projectId, m.id);
+                      if (r.error) setRemoveError(r.error);
+                    });
+                  }
                 }}
               >
                 ✕
@@ -64,6 +74,7 @@ export function MembersCard({ projectId, members, me, canEdit }: { projectId: st
           </div>
         );
       })}
+      {removeError && <p role="alert" className="small" style={{ color: "var(--red)", margin: "6px 0 0" }}>{removeError}</p>}
       {canEdit && (
         <form action={action} style={{ marginTop: 12 }}>
           <div className="row" style={{ flexWrap: "nowrap" }}>
@@ -75,13 +86,14 @@ export function MembersCard({ projectId, members, me, canEdit }: { projectId: st
               <input type="checkbox" name="role" value="approver" style={{ width: "auto" }} /> Kan godkjenne
             </label>
             <label className="row" style={{ gap: 6 }}>
-              <input type="checkbox" name="internal" style={{ width: "auto" }} /> Fra vårt firma
+              <input type="checkbox" name="internal" style={{ width: "auto" }} /> Kollega i vårt firma
             </label>
           </div>
           {state.error && <p role="alert" className="small" style={{ color: "var(--red)", margin: "6px 0 0" }}>{state.error}</p>}
           {state.message && <p role="status" className="small" style={{ color: "var(--green)", margin: "6px 0 0" }}>{state.message}</p>}
           <p className="small muted" style={{ margin: "6px 0 0" }}>
-            Nye får en lenke for å bli med. De som allerede har bruker, får bare beskjed.
+            Kryss av for «Kan godkjenne» for byggherrens kontaktperson. Kolleger kan også lage og sende endringer.
+            Nye får en lenke på e-post for å bli med.
           </p>
         </form>
       )}

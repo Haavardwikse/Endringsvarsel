@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/Logo";
 import { pdfFilename } from "@/lib/changes";
+import { inboundMailEnabled } from "@/lib/features";
 import { changeNr, displayName, dt, dtt, kr, krS, signClass } from "@/lib/format";
 import { lookupReplyToken, signedUrls } from "@/lib/reply";
 import { AnswerForm } from "./AnswerForm";
@@ -64,7 +65,11 @@ export default async function ReplyPage({ params }: { params: Promise<{ token: s
     box = (
       <>
         <h2>Lenken er utløpt</h2>
-        <p className="muted" style={{ margin: 0 }}>Svar på e-posten med GODKJENT eller AVVIST, eller be avsenderen sende endringen på nytt.</p>
+        <p className="muted" style={{ margin: 0 }}>
+          {inboundMailEnabled()
+            ? "Svar på e-posten med GODKJENT eller AVVIST, eller be avsenderen sende endringen på nytt."
+            : `Be ${name(c.sent_by ?? c.created_by) || "avsenderen"} sende endringen på nytt. Da får du en ny lenke på e-post.`}
+        </p>
       </>
     );
   } else {

@@ -78,7 +78,7 @@ export async function registerCompany(page: import("@playwright/test").Page, nam
 /** Lager et prosjekt med kontraktssum og åpner det. */
 export async function createProject(page: import("@playwright/test").Page, name: string, sum: string) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Fyll inn selv" }).click();
+  await page.getByRole("button", { name: "Lag nytt prosjekt" }).click();
   await page.getByLabel("Prosjektnavn").fill(name);
   await page.getByLabel("Byggherre / oppdragsgiver").fill("Fjordby kommune");
   await page.getByLabel(/Kontraktssum/).fill(sum);

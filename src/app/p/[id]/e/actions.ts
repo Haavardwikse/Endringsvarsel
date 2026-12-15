@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { deliverChange, notifyDecision } from "@/lib/changes";
+import { headers } from "next/headers";
+import { deliverChange, notifyDecision, sendReceipt } from "@/lib/changes";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const uuid = z.uuid();
@@ -85,9 +87,16 @@ export async function sendChange(projectId: string, changeId: string, input: Dra
   const { data: claims } = await supabase.auth.getClaims();
   const { error } = await supabase.rpc("send_change", { p_change: cid });
   if (error) return { ok: false, error: error.code === "23514" ? "Beløp eller tittel mangler." : "Kunne ikke sende. Har du tilgang?" };
-  await deliverChange(cid, { actorId: claims?.claims?.sub });
+  // Endringen er sendt (låst og logget) uansett. Kom ikke e-postene frem, viser vi det tydelig på neste side.
+  let failed = 0;
+  try {
+    const r = await deliverChange(cid, { actorId: claims?.claims?.sub });
+    failed = r.failed.length;
+  } catch {
+    failed = -1;
+  }
   revalidatePath(`/p/${pid}`);
-  redirect(`/p/${pid}/e/${cid}?sendt=1`);
+  redirect(`/p/${pid}/e/${cid}?sendt=1${failed ? `&feilet=${failed}` : ""}`);
 }
 
 /** «Send på nytt»: samme PDF, nye personlige lenker til godkjennere som ikke har svart. */
@@ -98,9 +107,13 @@ export async function resendChange(projectId: string, changeId: string) {
   const { data: c } = await supabase.from("changes").select("status, project_id").eq("id", cid).single();
   if (!allowed || !c || c.project_id !== pid || c.status === "utkast") return { ok: false as const, error: "Ingen tilgang" };
   const { data: claims } = await supabase.auth.getClaims();
-  const r = await deliverChange(cid, { resend: true, actorId: claims?.claims?.sub });
-  revalidatePath(`/p/${pid}/e/${cid}`);
-  return { ok: true as const, sent: r.sent, failed: r.failed };
+  try {
+    const r = await deliverChange(cid, { resend: true, actorId: claims?.claims?.sub });
+    revalidatePath(`/p/${pid}/e/${cid}`);
+    return { ok: true as const, sent: r.sent, failed: r.failed };
+  } catch {
+    return { ok: false as const, error: "Kunne ikke sende. Prøv igjen om litt." };
+  }
 }
 
 const decisionSchema = z.object({
@@ -129,6 +142,56 @@ export async function registerDecision(projectId: string, changeId: string, _pre
     return { error: "Endringen er allerede besvart." };
   }
   await notifyDecision(cid);
+  revalidatePath(`/p/${pid}/e/${cid}`);
+  revalidatePath(`/p/${pid}`);
+  return {};
+}
+
+const answerSchema = z.object({
+  status: z.enum(["godkjent", "avvist"]),
+  comment: z.string().trim().max(2000),
+});
+
+/**
+ * Godkjenneren svarer inne i appen (innlogget), i stedet for via lenken i e-posten.
+ * Tilgang sjekkes eksplisitt som den innloggede før admin-klienten brukes: personen må være godkjenner i prosjektet.
+ */
+export async function answerAsApprover(projectId: string, changeId: string, _prev: { error?: string }, form: FormData) {
+  const pid = uuid.parse(projectId), cid = uuid.parse(changeId);
+  const d = answerSchema.safeParse({ status: form.get("status"), comment: form.get("comment") ?? "" });
+  if (!d.success) return { error: "Velg godkjenn eller avvis." };
+  if (d.data.status === "avvist" && !d.data.comment) return { error: "Skriv kort hvorfor endringen avvises." };
+
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const me = claims?.claims?.sub;
+  if (!me) return { error: "Du er ikke logget inn." };
+  const { data: member } = await supabase.from("project_members").select("role").eq("project_id", pid).eq("user_id", me).maybeSingle();
+  const { data: c } = await supabase.from("changes").select("status, project_id").eq("id", cid).maybeSingle();
+  if (member?.role !== "approver" || !c || c.project_id !== pid) return { error: "Du har ikke fullmakt til å godkjenne i dette prosjektet." };
+  if (c.status !== "sendt") {
+    revalidatePath(`/p/${pid}/e/${cid}`);
+    return { error: "Endringen er allerede besvart." };
+  }
+
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  const ua = h.get("user-agent")?.slice(0, 500) ?? null;
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("decide_change", {
+    p_change: cid,
+    p_decided_by: me,
+    p_status: d.data.status,
+    p_comment: d.data.comment,
+    p_via: "confirm_page",
+    p_ip: ip && /^[0-9a-fA-F:.]{3,45}$/.test(ip) ? ip : undefined,
+    p_user_agent: ua ?? undefined,
+  });
+  if (error || !data) return { error: "Kunne ikke registrere svaret. Prøv igjen." };
+  const row = Array.isArray(data) ? data[0] : data;
+  if (row.decided_by === me && row.status === d.data.status) {
+    await Promise.allSettled([notifyDecision(cid), sendReceipt(cid)]);
+  }
   revalidatePath(`/p/${pid}/e/${cid}`);
   revalidatePath(`/p/${pid}`);
   return {};

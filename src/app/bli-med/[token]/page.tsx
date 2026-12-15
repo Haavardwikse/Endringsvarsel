@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Brand } from "@/components/Logo";
 import { signInWithMicrosoft } from "@/app/logg-inn/actions";
+import { microsoftLoginEnabled } from "@/lib/features";
 import { displayName } from "@/lib/format";
 import { signInVerifiedEmail } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -106,7 +107,7 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
         Du er invitert som <b>{inv.user.email}</b>. Du får endringsmeldinger på e-post med PDF
         {inv.role === "approver" ? ", og kan godkjenne dem" : ""}.
       </p>
-      <form action={signInWithMicrosoft}>
+      {microsoftLoginEnabled() && <><form action={signInWithMicrosoft}>
         <input type="hidden" name="neste" value={`/p/${inv.project.id}`} />
         <button className="ms" type="submit">
           <svg viewBox="0 0 21 21" width="18" height="18" aria-hidden="true">
@@ -116,7 +117,7 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
           <span>Fortsett med Microsoft</span>
         </button>
       </form>
-      <div className="or"><span>eller</span></div>
+      <div className="or"><span>eller</span></div></>}
       <form action={join}>
         <label className="f" htmlFor="join-name" style={{ marginTop: 0 }}>Navnet ditt</label>
         <input id="join-name" name="name" defaultValue={displayName(inv.user)} required maxLength={200} autoComplete="name" />
