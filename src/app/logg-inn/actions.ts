@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/safe-redirect";
 import { publicEnv } from "@/lib/env";
+import { emailRedirectUrl } from "@/lib/auth-redirect";
 
 export type LoginState =
   | { step: "email"; error?: string; email?: string }
@@ -19,8 +20,12 @@ export async function sendLoginEmail(_prev: LoginState, form: FormData): Promise
   if (!parsed.success) return { step: "email", error: "Skriv inn e-postadressen din.", email: String(form.get("email") ?? "") };
   const email = parsed.data;
 
+  const next = safeNext(form.get("neste") as string | null);
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false, emailRedirectTo: emailRedirectUrl(next) },
+  });
 
   // Ukjente adresser får samme svar som kjente, så ingen kan finne ut hvem som har bruker.
   // Supabase begrenser antall forsøk per adresse og IP.
