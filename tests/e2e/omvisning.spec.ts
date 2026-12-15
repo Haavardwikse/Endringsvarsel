@@ -39,10 +39,12 @@ test.describe("omvisning for nye brukere", () => {
     await createProject(page, `Omvisning ${Date.now()}`, "1 000 000");
     await expect(guide.getByRole("heading", { name: "Hva kontrakten er verdt" })).toBeVisible();
     await guide.getByRole("button", { name: "Neste" }).click();
+    await expect(guide.getByRole("heading", { name: "Knips og snakk" })).toBeVisible();
+    await guide.getByRole("button", { name: "Neste" }).click();
     await expect(guide.getByRole("heading", { name: "Meld en endring" })).toBeVisible();
     await guide.getByRole("button", { name: "Hopp over" }).click();
     await expect(guide).toHaveCount(0);
-    await page.getByRole("button", { name: "+ Ny endringsmelding" }).click();
+    await page.getByRole("button", { name: "Skriv selv" }).click();
     await expect(page.getByLabel("Hva gjelder endringen?")).toBeVisible();
     await page.waitForTimeout(800);
     await expect(guide).toHaveCount(0);

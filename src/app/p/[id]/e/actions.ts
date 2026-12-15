@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { headers } from "next/headers";
+import { aiSuggestEnabled, suggestChange, transcribe, transcribeEnabled } from "@/lib/ai";
 import { deliverChange, notifyDecision, sendReceipt } from "@/lib/changes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -81,7 +82,7 @@ export async function sendChange(projectId: string, changeId: string, input: Dra
   if (input.amount === null) return { ok: false, error: "Fyll inn beløp (0 hvis det bare gjelder tid)." };
   if (!input.title.trim()) return { ok: false, error: "Skriv kort hva endringen gjelder." };
   if (Object.keys(input.aiFields).length && !checkedAi) {
-    return { ok: false, error: "Bekreft at du har sjekket feltene som ble fylt ut fra talemeldingen." };
+    return { ok: false, error: "Bekreft at du har sjekket forslaget fra KI." };
   }
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
@@ -195,4 +196,88 @@ export async function answerAsApprover(projectId: string, changeId: string, _pre
   revalidatePath(`/p/${pid}/e/${cid}`);
   revalidatePath(`/p/${pid}`);
   return {};
+}
+
+/** warning: «tale» = opptaket ble ikke til tekst, «ki» = KI-en svarte ikke (det som ble sagt står i beskrivelsen). */
+export type SuggestResult = { ok: true; warning?: "tale" | "ki" } | { ok: false; error: string };
+
+/**
+ * «Knips og snakk»: gjør opptak og bilder på et utkast om til et forslag.
+ * Lyden ligger i bøtta «lyd» bare til den er gjort om til tekst, og slettes så.
+ * Feiler KI-en, lagres det formannen sa i beskrivelsen, så ingenting går tapt.
+ */
+export async function suggestDraft(projectId: string, changeId: string, audioPath: string | null, typed: string): Promise<SuggestResult> {
+  const pid = uuid.parse(projectId), cid = uuid.parse(changeId);
+  const text = z.string().max(5000).parse(typed).trim();
+  if (audioPath !== null && !new RegExp(`^${pid}/${cid}/[0-9a-f-]{36}\\.(webm|ogg|mp4|m4a|aac|wav)$`).test(audioPath)) {
+    return { ok: false, error: "Ugyldig opptak." };
+  }
+  const supabase = await createClient();
+  // Tilgang: bare interne deltakere, og bare på utkast i dette prosjektet (RLS + eksplisitt sjekk før admin-klienten).
+  const [{ data: allowed }, { data: c }, { data: p }] = await Promise.all([
+    supabase.rpc("is_internal_member", { p_project: pid }),
+    supabase.from("changes").select("id, status, project_id, change_photos(storage_path)").eq("id", cid).eq("project_id", pid).maybeSingle(),
+    supabase.from("projects").select("name, kontrakt, project_words(word)").eq("id", pid).maybeSingle(),
+  ]);
+  if (!allowed || !c || !p || c.status !== "utkast") return { ok: false, error: "Ingen tilgang til utkastet." };
+  if (!aiSuggestEnabled()) return { ok: false, error: "KI-forslag er ikke slått på." };
+  const words = p.project_words.map((w) => w.word);
+
+  let transcript = "";
+  let warning: "tale" | "ki" | undefined;
+  if (audioPath) {
+    const admin = createAdminClient();
+    try {
+      if (!transcribeEnabled()) throw new Error("av");
+      const { data: audio, error } = await admin.storage.from("lyd").download(audioPath);
+      if (error || !audio) throw error ?? new Error("Fant ikke opptaket");
+      transcript = await transcribe(audio, audioPath.split("/").pop()!, words);
+    } catch {
+      warning = "tale";
+    } finally {
+      await admin.storage.from("lyd").remove([audioPath]);
+    }
+  }
+  const spoken = [transcript, text].filter(Boolean).join("\n\n");
+
+  const photos = (
+    await Promise.all(
+      c.change_photos.slice(0, 6).map(async (ph) => {
+        const { data } = await supabase.storage.from("prosjekter").download(ph.storage_path);
+        if (!data) return null;
+        const type = data.type.split(";")[0];
+        if (type !== "image/jpeg" && type !== "image/png" && type !== "image/webp") return null; // f.eks. HEIC
+        return { data: Buffer.from(await data.arrayBuffer()).toString("base64"), mediaType: type as "image/jpeg" | "image/png" | "image/webp" };
+      }),
+    )
+  ).filter((x) => x !== null);
+
+  if (!spoken && !photos.length) {
+    return { ok: false, error: warning ? "Fikk ikke gjort opptaket om til tekst. Prøv igjen, eller skriv noen ord." : "Ta et bilde eller si noe om endringen først." };
+  }
+
+  try {
+    const s = await suggestChange({ projectName: p.name, contract: p.kontrakt, words, text: spoken, photos });
+    const aiFields: Record<string, "ai" | "missing"> = { title: "ai", description: "ai", amount: s.amount == null ? "missing" : "ai" };
+    if (s.days != null && s.days > 0) aiFields.days = "ai";
+    const { error } = await supabase
+      .from("changes")
+      .update({
+        title: s.title.trim().slice(0, 200),
+        description: s.description.trim(),
+        amount: s.amount,
+        days: s.days != null && s.days > 0 ? Math.min(s.days, 3650) : null,
+        ai_fields: aiFields,
+        transcript: spoken || null,
+      })
+      .eq("id", cid)
+      .eq("status", "utkast");
+    if (error) return { ok: false, error: "Kunne ikke lagre forslaget." };
+  } catch {
+    // KI-en svarte ikke. Ta vare på det som ble sagt, så kan det skrives ferdig for hånd.
+    await supabase.from("changes").update({ description: spoken, transcript: spoken || null }).eq("id", cid).eq("status", "utkast");
+    warning = "ki";
+  }
+  revalidatePath(`/p/${pid}`);
+  return { ok: true, warning };
 }

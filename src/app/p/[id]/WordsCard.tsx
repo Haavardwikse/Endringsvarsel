@@ -3,7 +3,7 @@
 import { useActionState, useRef, useTransition } from "react";
 import { addWords, removeWord, type FormState } from "./actions";
 
-export function WordsCard({ projectId, words, canEdit }: { projectId: string; words: string[]; canEdit: boolean }) {
+export function WordsCard({ projectId, words, canEdit, voice }: { projectId: string; words: string[]; canEdit: boolean; voice: boolean }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, start] = useTransition();
   const [state, action, adding] = useActionState<FormState, FormData>(async (prev, form) => {
@@ -15,7 +15,7 @@ export function WordsCard({ projectId, words, canEdit }: { projectId: string; wo
     <div className="card">
       <h2>Ord appen bør kjenne</h2>
       <p className="small muted" style={{ marginTop: 0 }}>
-        Akser, kummer, stedsnavn og fagord i dette prosjektet. Brukes når du snakker inn endringer, som kommer snart.
+        Akser, kummer, stedsnavn og fagord i dette prosjektet. {voice ? "Gjør at det du snakker inn blir skrevet riktig." : "Brukes når du snakker inn endringer, som kommer snart."}
       </p>
       <div className="chips">
         {words.length ? (

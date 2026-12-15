@@ -63,7 +63,7 @@ export function homeGuide({ canCreate }: { canCreate: boolean }): GuideDef {
 }
 
 /** Prosjektsiden. */
-export function projectGuide({ canEdit }: { canEdit: boolean }): GuideDef {
+export function projectGuide({ canEdit, ai = false }: { canEdit: boolean; ai?: boolean }): GuideDef {
   const sums: GuideStep = {
     target: "summer",
     title: "Hva kontrakten er verdt",
@@ -97,6 +97,13 @@ export function projectGuide({ canEdit }: { canEdit: boolean }): GuideDef {
     id: "prosjekt",
     steps: [
       sums,
+      ...(ai
+        ? [{
+            target: "knips",
+            title: "Knips og snakk",
+            body: "Ta et bilde og si hva som skjedde, med dine egne ord. Varselvakt skriver forslaget til endringsmelding for deg. Du sjekker og sender.",
+          }]
+        : []),
       {
         target: "ny-endring",
         title: "Meld en endring",

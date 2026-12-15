@@ -17,7 +17,7 @@ test("ny endring: utkast, bilde, forhåndsvisning, send med PDF, og registrer sv
   await addMember(page, per);
 
   // Nytt utkast.
-  await page.getByRole("button", { name: "+ Ny endringsmelding" }).click();
+  await page.getByRole("button", { name: "Skriv selv" }).click();
   await expect(page.getByRole("heading", { name: /Ny endringsmelding E-01/ })).toBeVisible();
   await page.getByLabel("Hva gjelder endringen?").fill("Fjell i stedet for løsmasser, akse C4");
   await page.getByLabel(/^Beskrivelse/).fill("Støtte på fjell ved akse C4. Må pigges før vi kan fortsette.");
@@ -81,7 +81,7 @@ test("ny endring: utkast, bilde, forhåndsvisning, send med PDF, og registrer sv
 test("utkast kan lagres og slettes", async ({ page }) => {
   await registerCompany(page, "Ole Hansen", "Ole Graving AS");
   await createProject(page, `Solbakken ${Date.now()}`, "500 000");
-  await page.getByRole("button", { name: "+ Ny endringsmelding" }).click();
+  await page.getByRole("button", { name: "Skriv selv" }).click();
   await page.getByLabel("Hva gjelder endringen?").fill("Ekstra kum");
   await page.getByRole("button", { name: "Lagre utkast" }).click();
   await expect(page.getByText("Ekstra kum").filter({ visible: true }).first()).toBeVisible();

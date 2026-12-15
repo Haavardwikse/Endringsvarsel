@@ -22,12 +22,26 @@ export default defineConfig({
     { name: "mobil", use: { ...devices["Pixel 7"] } },
     { name: "pc", use: { ...devices["Desktop Chrome"] } },
   ],
-  webServer: {
-    command: "npm run build && npm run start",
-    url: "http://localhost:3000/logg-inn",
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-    // Testnøkkel for Mailgun-webhooks. Testene signerer med den samme.
-    env: { MAILGUN_WEBHOOK_SIGNING_KEY: process.env.MAILGUN_WEBHOOK_SIGNING_KEY || "lokal-webhook-nokkel" },
-  },
+  webServer: [
+    {
+      // Falsk KI (Anthropic og OpenAI), så «knips og snakk» kan testes uten ekte nøkler.
+      command: "node tests/e2e/ki-mock.mjs",
+      url: "http://127.0.0.1:54399/",
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: "npm run build && npm run start",
+      url: "http://localhost:3000/logg-inn",
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+      env: {
+        // Testnøkkel for Mailgun-webhooks. Testene signerer med den samme.
+        MAILGUN_WEBHOOK_SIGNING_KEY: process.env.MAILGUN_WEBHOOK_SIGNING_KEY || "lokal-webhook-nokkel",
+        ANTHROPIC_API_KEY: "test",
+        ANTHROPIC_BASE_URL: "http://127.0.0.1:54399",
+        OPENAI_API_KEY: "test",
+        OPENAI_BASE_URL: "http://127.0.0.1:54399/v1",
+      },
+    },
+  ],
 });

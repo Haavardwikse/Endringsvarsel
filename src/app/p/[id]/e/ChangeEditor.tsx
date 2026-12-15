@@ -5,9 +5,8 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { Guide } from "@/components/Guide";
 import { Modal } from "@/components/Modal";
 import { editorGuide } from "@/lib/guides";
-import { shrinkImage } from "@/lib/images";
 import { changeNr, formatKr } from "@/lib/sums";
-import { createClient } from "@/lib/supabase/client";
+import { uploadPhoto } from "@/lib/uploads";
 import { deleteDraft, removePhoto, saveDraft, sendChange, type DraftInput } from "./actions";
 
 type AiMark = "ai" | "missing";
@@ -24,6 +23,7 @@ export type EditorProps = {
     amount: number | null;
     days: number | null;
     aiFields: Record<string, AiMark>;
+    transcript?: string | null;
     photos: { id: string; url: string | null }[];
   } | null;
   nextNr: number;
@@ -37,7 +37,7 @@ const parseAmount = (s: string) => {
   return Number.isFinite(n) ? Math.abs(n) : NaN;
 };
 
-export function ChangeEditor({ project, recipients, change, nextNr }: EditorProps) {
+export function ChangeEditor({ project, recipients, change, nextNr, notice }: EditorProps & { notice?: string }) {
   const router = useRouter();
   const [changeId, setChangeId] = useState(change?.id ?? null);
   const [title, setTitle] = useState(change?.title ?? "");
@@ -69,7 +69,7 @@ export function ChangeEditor({ project, recipients, change, nextNr }: EditorProp
   });
   const cls = (f: Field) => (ai[f] === "missing" || (f === "amount" && error && amount === null) ? "need" : ai[f] ? "ai" : "");
   const tag = (f: Field) =>
-    ai[f] === "missing" ? <span className="aitag need">Ikke nevnt i opptaket – fyll inn</span> : ai[f] ? <span className="aitag">Fra talemelding – sjekk</span> : null;
+    ai[f] === "missing" ? <span className="aitag need">Ikke nevnt – fyll inn</span> : ai[f] ? <span className="aitag">Forslag fra KI – sjekk</span> : null;
 
   const input = (): DraftInput => ({
     title: title.trim(),
@@ -121,25 +121,13 @@ export function ChangeEditor({ project, recipients, change, nextNr }: EditorProp
     setError(null);
     const id = changeId ?? (await ensureSaved());
     if (!id) return;
-    const supabase = createClient();
     for (const file of files) {
-      if (file.size > 25 * 1024 * 1024) { setError(`${file.name} er større enn 25 MB.`); continue; }
       setUploading((n) => n + 1);
       try {
-        const blob = await shrinkImage(file);
-        const ext = blob.type === "image/jpeg" ? "jpg" : (file.name.split(".").pop() ?? "bin").toLowerCase();
-        const path = `${project.id}/bilder/${id}/${crypto.randomUUID()}.${ext}`;
-        const up = await supabase.storage.from("prosjekter").upload(path, blob, { contentType: blob.type || file.type });
-        if (up.error) throw up.error;
-        const { data, error: e } = await supabase
-          .from("change_photos")
-          .insert({ change_id: id, storage_path: path, taken_at: new Date(file.lastModified).toISOString() })
-          .select("id")
-          .single();
-        if (e || !data) throw e;
-        setPhotos((p) => [...p, { id: data.id, url: URL.createObjectURL(blob) }]);
-      } catch {
-        setError(`Kunne ikke laste opp ${file.name}.`);
+        const ph = await uploadPhoto(project.id, id, file);
+        setPhotos((p) => [...p, ph]);
+      } catch (e) {
+        setError(e instanceof Error && e.message.includes("MB") ? e.message : `Kunne ikke laste opp ${file.name}.`);
       } finally {
         setUploading((n) => n - 1);
       }
@@ -171,10 +159,17 @@ export function ChangeEditor({ project, recipients, change, nextNr }: EditorProp
         <h1 className="grow">{change ? "Utkast" : "Ny endringsmelding"} <span className="muted" style={{ fontWeight: 400 }}>{changeNr(nr)}</span></h1>
         {change && <span className="chip s-utkast">Utkast</span>}
       </div>
+      {notice && <div className="notice warn" role="status" style={{ margin: "0 0 18px" }}>{notice}</div>}
       {aiLeft && (
         <div className="notice" style={{ margin: "0 0 18px" }}>
-          Feltene med oransje kant er fylt ut fra talemeldingen. Sjekk dem før du sender. Varselvakt fyller aldri inn beløp som ikke ble sagt.
+          Feltene med oransje kant er et forslag fra KI, laget fra bildene og det du sa. Sjekk dem før du sender. Varselvakt fyller aldri inn beløp som ikke ble sagt.
         </div>
+      )}
+      {change?.transcript && (
+        <details className="notice" style={{ margin: "0 0 18px" }}>
+          <summary style={{ cursor: "pointer" }}>Det du sa</summary>
+          <p className="small" style={{ whiteSpace: "pre-wrap", marginBottom: 0 }}>{change.transcript}</p>
+        </details>
       )}
       <div className="form2">
         <div className="card">
@@ -284,7 +279,7 @@ export function ChangeEditor({ project, recipients, change, nextNr }: EditorProp
         {aiLeft && (
           <label className="chk">
             <input type="checkbox" checked={checkedAi} onChange={(e) => setCheckedAi(e.target.checked)} />
-            Jeg har sjekket feltene som ble fylt ut fra talemeldingen
+            Jeg har sjekket forslaget fra KI
           </label>
         )}
         {error && <p role="alert" className="small" style={{ color: "var(--red)" }}>{error}</p>}
