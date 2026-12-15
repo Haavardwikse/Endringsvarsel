@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { emailRedirectUrl } from "@/lib/auth-redirect";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -72,6 +73,9 @@ export async function register(_prev: RegisterState, form: FormData): Promise<Re
     }
   }
   // Finnes brukeren fra før, røper vi det ikke: personen får en innloggingslenke og fullfører etter innlogging.
-  await supabase.auth.signInWithOtp({ email: email.data, options: { shouldCreateUser: false } });
+  await supabase.auth.signInWithOtp({
+    email: email.data,
+    options: { shouldCreateUser: false, emailRedirectTo: emailRedirectUrl("/") },
+  });
   return { sent: email.data };
 }
