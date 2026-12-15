@@ -5,7 +5,8 @@ test("ikke innlogget sendes til innlogging", async ({ page }) => {
   await page.goto("/p/123");
   await expect(page).toHaveURL(/\/logg-inn\?neste=%2Fp%2F123/);
   await expect(page.getByRole("heading", { name: "Logg inn" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Fortsett med Microsoft" })).toBeVisible();
+  // Microsoft-knappen vises bare når MICROSOFT_LOGIN_ENABLED=1 (ikke satt opp lokalt).
+  await expect(page.getByRole("button", { name: "Fortsett med Microsoft" })).toHaveCount(0);
 });
 
 test("logg inn med koden fra e-posten (slik det må gjøres i hjemskjerm-appen på iPhone)", async ({ page }) => {

@@ -27,7 +27,7 @@ test("ny endring: utkast, bilde, forhåndsvisning, send med PDF, og registrer sv
   await expect(page.getByText("Fyll inn beløp (0 hvis det bare gjelder tid).")).toBeVisible();
 
   await page.getByLabel(/^Beløp eks\. mva/).fill("43 000");
-  await page.getByLabel(/^Ekstra dager/).fill("2");
+  await page.getByLabel(/^Ekstra arbeidsdager/).fill("2");
   await expect(page.getByText("1 043 000 kr").first()).toBeVisible(); // beregningen til høyre
 
   await page.getByLabel("Bilder").setInputFiles({ name: "fjell.jpg", mimeType: "image/jpeg", buffer: JPEG });

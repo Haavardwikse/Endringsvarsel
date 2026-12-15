@@ -18,6 +18,8 @@ export type ChangeMailProps = {
   approverNames: string[];
   projectUrl: string;
   resend?: boolean;
+  /** Svar på e-post (GODKJENT/AVVIST) registreres bare når innkommende e-post er satt opp. */
+  replyByMail?: boolean;
 };
 
 export const changeSubject = (p: { nr: number; title: string; projectName: string }) =>
@@ -59,7 +61,11 @@ export default function ChangeMail(p: ChangeMailProps) {
             Du har fullmakt til å godkjenne. Knappen åpner en side der du bekrefter svaret. Ingen innlogging trengs. Lenken er personlig.
           </Text>
           <Text style={{ ...s.p, fontSize: 13, background: "#f2f2f4", borderRadius: 12, padding: "10px 12px" }}>
-            <b>Kan du ikke trykke på knappen?</b> Svar på denne e-posten med <b>GODKJENT</b> eller <b>AVVIST</b>, så registrerer vi det.
+            {p.replyByMail ? (
+              <><b>Kan du ikke trykke på knappen?</b> Svar på denne e-posten med <b>GODKJENT</b> eller <b>AVVIST</b>, så registrerer vi det.</>
+            ) : (
+              <><b>Kan du ikke trykke på knappen?</b> Kopier lenken inn i nettleseren: {p.replyUrl}. Har du spørsmål, svar på denne e-posten, så går svaret til {p.senderName}.</>
+            )}
           </Text>
         </>
       ) : (

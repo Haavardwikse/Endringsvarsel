@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { inboundMailEnabled } from "@/lib/features";
 
 /**
  * Sender én e-post. I produksjon via Mailgun (EU-region), lokalt via Mailpit (http://127.0.0.1:54324).
@@ -106,3 +107,10 @@ export async function sendMail(m: OutgoingMail): Promise<SentMail> {
 
 /** Prosjektadressen, f.eks. fsg@varselvakt.no. */
 export const projectAddress = (code: string) => `${code}@${process.env.PROJECT_MAIL_DOMAIN ?? "varselvakt.no"}`;
+
+/**
+ * Hvor svar på e-posten skal havne. Med innkommende e-post: prosjektadressen, så svaret lagres i prosjektet.
+ * Uten: rett til personen som sendte, så svaret ikke forsvinner.
+ */
+export const replyAddress = (code: string, person?: string | null) =>
+  inboundMailEnabled() ? projectAddress(code) : (person ?? undefined);

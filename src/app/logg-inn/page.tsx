@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/Logo";
+import { microsoftLoginEnabled } from "@/lib/features";
 import { safeNext } from "@/lib/safe-redirect";
 import { signInWithMicrosoft } from "./actions";
 import { LoginForm } from "./LoginForm";
@@ -13,7 +14,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="join">
       <div className="card">
         <div style={{ marginBottom: 26 }}><Brand /></div>
-        <LoginForm next={safeNext(neste)} microsoftAction={signInWithMicrosoft} microsoftError={feil === "microsoft"} />
+        <LoginForm next={safeNext(neste)} microsoftAction={microsoftLoginEnabled() ? signInWithMicrosoft : null} microsoftError={feil === "microsoft"} />
         <p className="small muted" style={{ marginBottom: 0 }}>
           Ingen passord å huske. Du forblir innlogget på telefonen. <Link href="/sikkerhet">Sikkerhet og personvern</Link>
         </p>

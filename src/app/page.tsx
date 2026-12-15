@@ -2,6 +2,9 @@ import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { getOverview, requireUser } from "@/lib/data";
 import { displayName, kr, krS, plural, signClass } from "@/lib/format";
+import { Guide } from "@/components/Guide";
+import { inboundMailEnabled } from "@/lib/features";
+import { homeGuide } from "@/lib/guides";
 import { NewProjectCard } from "./_home/NewProjectCard";
 
 const INTAKE_ADDRESS = `prosjekt@${process.env.PROJECT_MAIL_DOMAIN ?? "varselvakt.no"}`;
@@ -19,7 +22,7 @@ export default async function Home() {
         <p className="muted" style={{ margin: "6px 0 0", fontSize: 17 }}>Alle endringer, og hva kontraktene er verdt nå.</p>
       </div>
 
-      <div className="hero">
+      <div className="hero" data-omvisning="verdi">
         <div className="hero-main">
           <div className="l">Godkjent via Varselvakt i {o.year}</div>
           <div className="n">{kr(o.won)}</div>
@@ -43,14 +46,14 @@ export default async function Home() {
       </div>
 
       {!user.company_id && (
-        <div className="notice" style={{ marginBottom: 18 }}>
+        <div className="notice" style={{ marginBottom: 18 }} data-omvisning="kom-i-gang">
           Du ser prosjektene du er invitert til. Vil firmaet ditt bruke Varselvakt selv? <Link className="underline" href="/registrer">Kom i gang</Link>
         </div>
       )}
 
       <div className="grid">
         {o.projects.map((p) => (
-          <Link key={p.id} href={`/p/${p.id}`} className="card pcard" style={{ display: "block" }}>
+          <Link key={p.id} href={`/p/${p.id}`} className="card pcard" style={{ display: "block" }} data-omvisning="prosjektkort">
             <div className="row"><b className="grow">{p.name}</b></div>
             <div className="small muted">
               {p.byggherre || "Byggherre ikke satt"}
@@ -71,8 +74,12 @@ export default async function Home() {
             </div>
           </Link>
         ))}
-        <NewProjectCard address={INTAKE_ADDRESS} canCreate={Boolean(user.company_id)} />
+        {user.company_id && <NewProjectCard address={inboundMailEnabled() ? INTAKE_ADDRESS : null} />}
       </div>
+      {!user.company_id && !o.projects.length && (
+        <p className="muted">Du er ikke med i noen prosjekter ennå. Når noen legger deg til, får du en e-post, og prosjektet dukker opp her.</p>
+      )}
+      <Guide {...homeGuide({ canCreate: Boolean(user.company_id) })} />
     </AppShell>
   );
 }
