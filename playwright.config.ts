@@ -10,6 +10,11 @@ export default defineConfig({
     baseURL: "http://localhost:3000",
     locale: "nb-NO",
     trace: "retain-on-failure",
+    // Omvisningen er slått av i testene, unntatt i omvisning.spec.ts (den nullstiller dette).
+    storageState: {
+      cookies: [],
+      origins: [{ origin: "http://localhost:3000", localStorage: [{ name: "varselvakt.omvisning", value: JSON.stringify({ av: true, sett: [] }) }] }],
+    },
     // Lar deg bruke en Chrome som allerede er installert: PW_CHROME=/usr/bin/google-chrome
     launchOptions: process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {},
   },

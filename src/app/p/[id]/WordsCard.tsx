@@ -15,7 +15,7 @@ export function WordsCard({ projectId, words, canEdit }: { projectId: string; wo
     <div className="card">
       <h2>Ord appen bør kjenne</h2>
       <p className="small muted" style={{ marginTop: 0 }}>
-        Akser, kummer, stedsnavn og fagord i dette prosjektet. Gjør at talemeldinger blir skrevet riktig.
+        Akser, kummer, stedsnavn og fagord i dette prosjektet. Brukes når du snakker inn endringer, som kommer snart.
       </p>
       <div className="chips">
         {words.length ? (
