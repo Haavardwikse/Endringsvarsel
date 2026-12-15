@@ -97,7 +97,7 @@ export async function addMember(page: import("@playwright/test").Page, email: st
 
 /** Lager og sender en endringsmelding fra prosjektsiden. Returnerer adressen til endringen. */
 export async function sendChange(page: import("@playwright/test").Page, title: string, amount: string) {
-  await page.getByRole("button", { name: "+ Ny endringsmelding" }).click();
+  await page.getByRole("button", { name: "Skriv selv" }).click();
   await page.getByLabel("Hva gjelder endringen?").fill(title);
   await page.getByLabel(/^Beløp eks\. mva/).fill(amount);
   await page.getByRole("button", { name: "Forhåndsvis og send" }).click();

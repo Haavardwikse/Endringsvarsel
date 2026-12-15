@@ -15,11 +15,16 @@ import { changeGuide } from "@/lib/guides";
 
 export const metadata: Metadata = { title: "Endring" };
 
+const KI_NOTICE: Record<string, string> = {
+  tale: "Opptaket kunne ikke gjøres om til tekst. Forslaget er laget fra bildene. Legg til det viktigste selv.",
+  ki: "Fikk ikke laget forslag nå. Det du sa står i beskrivelsen, så du kan skrive ferdig selv.",
+};
+
 const STATUS = { godkjent: "Godkjent", avvist: "Avvist", sendt: "Til behandling", utkast: "Utkast" } as const;
 
-export default async function ChangePage({ params, searchParams }: { params: Promise<{ id: string; cid: string }>; searchParams: Promise<{ sendt?: string; feilet?: string }> }) {
+export default async function ChangePage({ params, searchParams }: { params: Promise<{ id: string; cid: string }>; searchParams: Promise<{ sendt?: string; feilet?: string; ki?: string }> }) {
   const { id, cid } = await params;
-  const { sendt, feilet } = await searchParams;
+  const { sendt, feilet, ki } = await searchParams;
   const user = await requireUser();
   const data = await getChange(id, cid);
   if (!data) notFound();
@@ -43,8 +48,10 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
             amount: c.amount == null ? null : Number(c.amount),
             days: c.days,
             aiFields: (c.ai_fields ?? {}) as Record<string, "ai" | "missing">,
+            transcript: c.transcript,
             photos,
           })}
+          notice={KI_NOTICE[ki ?? ""]}
         />
       </AppShell>
     );

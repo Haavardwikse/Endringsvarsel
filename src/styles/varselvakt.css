@@ -386,3 +386,16 @@ main,.wrap>*{animation:fadeup .25s ease both}
 .guide-dots span{width:6px;height:6px;border-radius:99px;background:var(--line2)}
 .guide-dots span.on{background:var(--accent);width:16px}
 @media(max-width:640px){.guide-card{width:auto}}
+
+/* Knips og snakk */
+.knips{max-width:560px;margin:0 auto}
+.knips-row{display:flex;gap:10px}
+.knips-row button{flex:1;padding:16px 10px}
+button.big.secondary{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+button.talk{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:22px;font-size:18px;border-radius:999px;background:var(--ink)}
+button.talk .dot{width:16px;height:16px;border-radius:50%;background:var(--red);flex:none}
+button.talk.on{background:var(--red)}
+button.talk.on .dot{background:#fff;animation:talk-pulse 1s ease-in-out infinite}
+@keyframes talk-pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){button.talk.on .dot{animation:none}}
+.new-change{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}

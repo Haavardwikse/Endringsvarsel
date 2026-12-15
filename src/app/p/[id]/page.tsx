@@ -13,6 +13,7 @@ import { MembersCard } from "./MembersCard";
 import { WordsCard } from "./WordsCard";
 import { Guide } from "@/components/Guide";
 import { inboundMailEnabled } from "@/lib/features";
+import { aiSuggestEnabled, transcribeEnabled } from "@/lib/ai";
 import { projectGuide } from "@/lib/guides";
 
 export const metadata: Metadata = { title: "Prosjekt" };
@@ -88,7 +89,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       <div className="card" data-omvisning="endringer">
         <div className="row" style={{ marginBottom: 6 }}>
           <h2 className="grow" style={{ margin: 0 }}>Endringer</h2>
-          {p.canEdit && <Link href={`/p/${p.id}/ny`} data-omvisning="ny-endring"><button className="big">+ Ny endringsmelding</button></Link>}
+          <div className="new-change">
+          {p.canEdit && aiSuggestEnabled() && (
+            <Link href={`/p/${p.id}/knips`} data-omvisning="knips"><button className="big green">📷 Knips og snakk</button></Link>
+          )}
+          {p.canEdit && (
+            <Link href={`/p/${p.id}/ny`} data-omvisning="ny-endring">
+              <button className={aiSuggestEnabled() ? "big secondary" : "big"}>{aiSuggestEnabled() ? "Skriv selv" : "+ Ny endringsmelding"}</button>
+            </Link>
+          )}
+          </div>
         </div>
         {p.changes.length ? (
           <>
@@ -134,7 +144,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         ) : (
           <p className="muted">
             {p.canEdit
-              ? "Ingen endringer ennå. Trykk «+ Ny endringsmelding» når noe avviker fra kontrakten. Alle deltakerne får den på e-post med PDF."
+              ? aiSuggestEnabled()
+                ? "Ingen endringer ennå. Når noe avviker fra kontrakten: trykk «Knips og snakk», ta et bilde og si hva som skjedde. Alle deltakerne får endringsmeldingen på e-post med PDF."
+                : "Ingen endringer ennå. Trykk «+ Ny endringsmelding» når noe avviker fra kontrakten. Alle deltakerne får den på e-post med PDF."
               : "Ingen endringer ennå. Når det kommer en endringsmelding, får du den på e-post, og den dukker opp her."}
           </p>
         )}
@@ -166,7 +178,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <p className="small muted">Ingen dokumenter ennå.</p>
           )}
         </div>}
-        <WordsCard projectId={p.id} words={p.words} canEdit={p.canEdit} />
+        <WordsCard projectId={p.id} words={p.words} canEdit={p.canEdit} voice={aiSuggestEnabled() && transcribeEnabled()} />
       </div>
 
       <details style={{ marginTop: 18 }} className="small" data-omvisning="logg">
@@ -177,7 +189,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           ))}
         </ul>
       </details>
-      <Guide {...projectGuide({ canEdit: p.canEdit })} />
+      <Guide {...projectGuide({ canEdit: p.canEdit, ai: aiSuggestEnabled() })} />
     </AppShell>
   );
 }
