@@ -80,3 +80,16 @@ describe("formatering", () => {
     expect(changeNr(123)).toBe("E-123");
   });
 });
+
+describe("runningAfter", () => {
+  it("viser kontraktssum etter hver godkjent endring, ikke for andre", async () => {
+    const { runningAfter } = await import("./sums");
+    const r = runningAfter(1_000_000, [
+      { status: "godkjent" as const, amount: 43_000 },
+      { status: "sendt" as const, amount: 10_000 },
+      { status: "avvist" as const, amount: 5_000 },
+      { status: "godkjent" as const, amount: -3_000 },
+    ]);
+    expect(r.map((x) => x.after)).toEqual([1_043_000, null, null, 1_040_000]);
+  });
+});

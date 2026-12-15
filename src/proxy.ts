@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // Sider som kan åpnes uten innlogging.
-const PUBLIC_PATHS = [/^\/logg-inn$/, /^\/auth\//, /^\/sikkerhet$/, /^\/svar\//, /^\/bli-med\//, /^\/api\/(inbound|webhooks)\//];
+const PUBLIC_PATHS = [/^\/logg-inn$/, /^\/registrer$/, /^\/auth\//, /^\/sikkerhet$/, /^\/svar\//, /^\/bli-med\//, /^\/api\/(inbound|webhooks)\//];
 
 /**
  * Kjører før hver side: fornyer Supabase-økten (slik at brukeren ikke blir logget ut på mobilen)
@@ -31,6 +31,14 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const loggedIn = Boolean(data?.claims?.sub);
   const path = request.nextUrl.pathname;
+
+  // Innloggingslenker som havner på forsiden med ?code= (f.eks. når Supabase faller tilbake til
+  // hovedadressen) sendes videre til /auth/callback, som fullfører innloggingen.
+  if (path === "/" && request.nextUrl.searchParams.has("code")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    return NextResponse.redirect(url);
+  }
 
   if (!loggedIn && !PUBLIC_PATHS.some((re) => re.test(path))) {
     const url = request.nextUrl.clone();

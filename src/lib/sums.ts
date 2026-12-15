@@ -69,3 +69,16 @@ export function formatKr(n: number, opts: { sign?: boolean } = {}): string {
 
 /** 5 → «E-05» */
 export const changeNr = (nr: number) => `E-${String(nr).padStart(2, "0")}`;
+
+/** Kontraktssum etter hver godkjent endring, i rekkefølge (tabellen på prosjektsiden og rapporten). */
+export function runningAfter<T extends { status: ChangeStatus; amount: number | string | null }>(
+  contractSum: number | string | null,
+  changes: T[],
+): { change: T; after: number | null }[] {
+  let run = toOre(contractSum);
+  return changes.map((change) => {
+    if (change.status !== "godkjent") return { change, after: null };
+    run += toOre(change.amount);
+    return { change, after: fromOre(run) };
+  });
+}
